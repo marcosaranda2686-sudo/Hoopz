@@ -1,0 +1,2135 @@
+local repo = "https://raw.githubusercontent.com/deividcomsono/Obsidian/main/"
+
+local Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
+
+local ThemeManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/8bblaq/Theme-for-obsidian/refs/heads/main/ObsidianThemeBy8blaq"))()
+
+local SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()
+
+local Players = game:GetService("Players")
+
+local Player = Players.LocalPlayer
+
+
+
+getgenv().Possessed = {
+
+    AimbotEnabled        = true,
+
+    ArcMode              = "High Arc",
+
+    ShotDelay            = 0.3,
+
+    XOffsetEnabled       = false,
+
+    XOffset              = 55,
+
+    YOffset              = 0,
+
+    SpeedEnabled         = false,
+
+    SpeedBoost           = 0,
+
+    MagnetEnabled        = false,
+
+    MagnetDistance       = 5,
+
+    AutoGuardEnabled     = false,
+
+    GuardMode            = "Guard Player",
+
+    NearBallMode         = false,
+
+    GuardPrediction      = 16,
+
+    AntiTravelEnabled    = false,
+
+    AntiFallEnabled      = false,
+
+    AntiOOBEnabled       = false,
+
+    DeviceSpoofEnabled   = false,
+
+    SelectedDevice       = "PC",
+
+    PassTargetName       = "",
+
+    ShowAutoGuardButton  = false,
+
+}
+
+local S = getgenv().Possessed
+
+
+
+local RunService          = game:GetService("RunService")
+
+local VirtualInputManager = game:GetService("VirtualInputManager")
+
+local ReplicatedStorage   = game:GetService("ReplicatedStorage")
+
+local UserInputService    = game:GetService("UserInputService")
+
+local TweenService        = game:GetService("TweenService")
+
+local Camera              = workspace.CurrentCamera
+
+
+
+local Character, Humanoid
+
+
+
+local function GetCharRefs()
+
+    Character = Player.Character or Player.CharacterAdded:Wait()
+
+    Humanoid  = Character:WaitForChild("Humanoid")
+
+end
+
+GetCharRefs()
+
+
+
+local function GetVelocity()
+
+    local hrp = Character and Character:FindFirstChild("HumanoidRootPart")
+
+    return hrp and hrp.Velocity or Vector3.zero
+
+end
+
+
+
+local function IsHoldingBasketball()
+
+    if not Character then return false end
+
+    local b = Character:FindFirstChild("Basketball")
+
+    return b and b:FindFirstChild("Ball")
+
+end
+
+
+
+local function IsInAir()
+
+    if not Humanoid then return false end
+
+    local state = Humanoid:GetState()
+
+    return state == Enum.HumanoidStateType.Jumping
+
+        or state == Enum.HumanoidStateType.Freefall
+
+        or state == Enum.HumanoidStateType.Flying
+
+end
+
+
+
+local function GetHighArc(dist)
+
+    return ({
+
+        [20]=147,[21]=144,[22]=141,[23]=139,[24]=137,
+
+        [25]=135,[26]=132,[27]=130,[28]=127,[29]=124,
+
+        [30]=121,[31]=119,[32]=117,[33]=115,[34]=112,
+
+        [35]=109,[36]=109,[37]=108,[38]=108,[39]=108,
+
+        [40]=108,[41]=107,[42]=106,[43]=105,[44]=104,
+
+        [45]=103,[46]=102,[47]=101,[48]=103,[49]=103,
+
+        [50]=102,[51]=102,[52]=100,[53]=100,[54]=101,
+
+        [55]=98,[56]=96,[57]=94,[58]=94,[59]=89,
+
+        [60]=89,[61]=89,[62]=89,[63]=85,[64]=83,
+
+        [65]=83,[66]=78,[67]=78,[68]=72,[69]=72,
+
+        [70]=66,[71]=63,[72]=62,[73]=62,
+
+    })[dist] or 0
+
+end
+
+
+
+local function GetLowArc(dist)
+
+    return ({
+
+        [20]=20,[21]=22,[22]=24,[23]=24,[24]=25,
+
+        [25]=25,[26]=26,[27]=26,[28]=27,[29]=27,
+
+        [30]=28,[31]=28,[32]=28,[33]=29,[34]=29,
+
+        [35]=29,[36]=30,[37]=30,[38]=30,[39]=31,
+
+        [40]=31,[41]=32,[42]=32,[43]=33,[44]=33,
+
+        [45]=33,[46]=34,[47]=34,[48]=35,[49]=35,
+
+        [50]=36,[51]=38,[52]=40,[53]=42,[54]=44,
+
+        [55]=46,[56]=46,[57]=44,[58]=42,[59]=38,
+
+        [60]=34,[61]=64,[62]=60,[63]=56,[64]=52,
+
+        [65]=48,[66]=44,[67]=40,[68]=66,[69]=62,
+
+        [70]=58,[71]=54,[72]=50,[73]=46,
+
+    })[dist] or 0
+
+end
+
+
+
+local function GetLowArcPower(d)
+
+    return d<=12 and 30 or d<=16 and 35 or d<=21 and 40 or d<=26 and 45
+
+        or d<=31 and 50 or d<=36 and 55 or d<=41 and 60 or d<=46 and 65
+
+        or d<=50 and 70 or d<=60 and 75 or d<=67 and 80 or d<=74 and 85 or 75
+
+end
+
+
+
+local function performClick()
+
+    local vs = Camera.ViewportSize
+
+    local cx = vs.X / 2 + (S.XOffsetEnabled and S.XOffset or 0)
+
+    local cy = vs.Y / 2 + S.YOffset
+
+    VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, true,  game, 1)
+
+    task.wait()
+
+    VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, false, game, 1)
+
+end
+
+
+
+-- ============================================================
+
+-- GOAL CACHE
+
+-- ============================================================
+
+local GoalCheck = {}
+
+
+
+local function BuildGoalCache()
+
+    GoalCheck = {}
+
+    for _, v in ipairs(workspace:GetChildren()) do
+
+        if v.Name == "PracticeArea" or v.Name == "Courts" then
+
+            for _, b in ipairs(v:GetDescendants()) do
+
+                if b.Name == "Swish" then
+
+                    table.insert(GoalCheck, b.Parent)
+
+                end
+
+            end
+
+        end
+
+    end
+
+end
+
+BuildGoalCache()
+
+
+
+-- ============================================================
+
+-- FIND NEAREST GOAL
+
+-- ============================================================
+
+local function FindNearestGoal()
+
+    local HRP = Character and Character:FindFirstChild("HumanoidRootPart")
+
+    if not HRP then return nil, math.huge end
+
+
+
+    local NearestRim     = nil
+
+    local ShortestDist   = math.huge
+
+    local HRPXZ          = Vector3.new(HRP.Position.X, 0, HRP.Position.Z)
+
+
+
+    for _, Goal in ipairs(GoalCheck) do
+
+        if not Goal or not Goal.Parent then continue end
+
+
+
+        local Hitboxes = Goal.Parent
+
+        if Hitboxes and (Hitboxes.Name == "HitboxesHome" or Hitboxes.Name == "HitboxesAway") then
+
+            local Court        = Hitboxes.Parent
+
+            local CourtPlayers = Court and Court:FindFirstChild("_CourtPlayers")
+
+            if CourtPlayers then
+
+                local MyTeam
+
+                for _, v in ipairs(CourtPlayers:GetChildren()) do
+
+                    local SlotTeam  = v.Name:sub(1, 4)
+
+                    local SlotValue = v.Value
+
+                    if typeof(SlotValue) == "Instance" and SlotValue:IsA("Player") then
+
+                        if SlotValue.Name == Player.Name then
+
+                            MyTeam = (SlotTeam == "Home") and "Home" or (SlotTeam == "Away" and "Away")
+
+                            break
+
+                        end
+
+                    end
+
+                end
+
+
+
+                if MyTeam then
+
+                    if (MyTeam == "Home" and Hitboxes.Name == "HitboxesHome")
+
+                    or (MyTeam == "Away" and Hitboxes.Name == "HitboxesAway") then
+
+                        continue
+
+                    end
+
+                end
+
+            end
+
+        end
+
+
+
+        local GoalXZ = Vector3.new(Goal.Position.X, 0, Goal.Position.Z)
+
+        local Dist   = (HRPXZ - GoalXZ).Magnitude
+
+        if Dist < ShortestDist then
+
+            ShortestDist = Dist
+
+            NearestRim   = Goal
+
+        end
+
+    end
+
+
+
+    return NearestRim, ShortestDist
+
+end
+
+
+
+-- ============================================================
+
+-- SHOOT FUNCTIONS
+
+-- ============================================================
+
+local function shootHighArc(Goal, Distance)
+
+    local d = math.floor(Distance + 0.5)
+
+    if d < 20 or d > 73 then return end
+
+    local oldCF, oldCT = Camera.CFrame, Camera.CameraType
+
+    Player:SetAttribute("Power", 85)
+
+    Camera.CameraType = Enum.CameraType.Scriptable
+
+    Camera.CFrame = CFrame.new(Character.Head.Position, Goal.Position + Vector3.new(0, GetHighArc(d), 0) + GetVelocity() * 0.05)
+
+    task.wait(0.01) performClick() task.wait(0.01)
+
+    Camera.CameraType = oldCT
+
+    Camera.CFrame = oldCF
+
+end
+
+
+
+local function shootLowArc(Goal, Distance)
+
+    local d = math.floor(Distance + 0.5)
+
+    if d < 20 or d > 73 then return end
+
+    local oldCF, oldCT = Camera.CFrame, Camera.CameraType
+
+    Player:SetAttribute("Power", GetLowArcPower(d))
+
+    Camera.CameraType = Enum.CameraType.Scriptable
+
+    Camera.CFrame = CFrame.new(Character.Head.Position, Goal.Position + Vector3.new(0, GetLowArc(d), 0) + GetVelocity() * 0.05)
+
+    task.wait(0.01) performClick() task.wait(0.01)
+
+    Camera.CameraType = oldCT
+
+    Camera.CFrame = oldCF
+
+end
+
+
+
+local function doAimbotShot()
+
+    if not S.AimbotEnabled then return end
+
+    if not IsHoldingBasketball() then return end
+
+    local Goal, Distance = FindNearestGoal()
+
+    if not Goal then return end
+
+    if S.ArcMode == "High Arc" then
+
+        shootHighArc(Goal, Distance)
+
+    elseif S.ArcMode == "Low Arc" then
+
+        shootLowArc(Goal, Distance)
+
+    elseif S.ArcMode == "Mixed Arc" then
+
+        if math.random(1, 2) == 1 then shootHighArc(Goal, Distance)
+
+        else shootLowArc(Goal, Distance) end
+
+    end
+
+end
+
+
+
+local aimbotJumpConn
+
+local function connectAimbot()
+
+    if aimbotJumpConn then aimbotJumpConn:Disconnect() aimbotJumpConn = nil end
+
+    if not Humanoid then return end
+
+    aimbotJumpConn = Humanoid.StateChanged:Connect(function(_, NewState)
+
+        if NewState == Enum.HumanoidStateType.Jumping then
+
+            task.wait(S.ShotDelay)
+
+            doAimbotShot()
+
+        end
+
+    end)
+
+end
+
+connectAimbot()
+
+
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+
+    if gameProcessed then return end
+
+    if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+
+    local shootPicker = Options and Options["AimbotShootKeybind"]
+
+    if shootPicker and shootPicker.Value and shootPicker.Value ~= Enum.KeyCode.Unknown and input.KeyCode == shootPicker.Value then
+
+        if IsInAir() then
+
+            doAimbotShot()
+
+        end
+
+    end
+
+end)
+
+
+
+local speedConn
+
+local function applySpeed()
+
+    if speedConn then speedConn:Disconnect() speedConn = nil end
+
+    if not S.SpeedEnabled then return end
+
+    local hrp = Character and Character:FindFirstChild("HumanoidRootPart")
+
+    if not hrp then return end
+
+    speedConn = RunService.Heartbeat:Connect(function(dt)
+
+        if not S.SpeedEnabled then return end
+
+        local currentHrp = Character and Character:FindFirstChild("HumanoidRootPart")
+
+        local currentHum = Character and Character:FindFirstChild("Humanoid")
+
+        if not currentHrp or not currentHum then return end
+
+        local move = currentHum.MoveDirection
+
+        if move.Magnitude > 0 then
+
+            local scaled = (math.clamp(S.SpeedBoost, 0, 5) / 10) * 10
+
+            currentHum:Move(move.Unit, true)
+
+            currentHrp.CFrame = currentHrp.CFrame + move.Unit * scaled * dt
+
+        end
+
+    end)
+
+end
+
+
+
+local MagConn, _lastMagTime = nil, 0
+
+local function runMag()
+
+    if MagConn then MagConn:Disconnect() MagConn = nil end
+
+    MagConn = RunService.Heartbeat:Connect(function()
+
+        if not S.MagnetEnabled then return end
+
+        local now = tick()
+
+        if now - _lastMagTime < 0.05 then return end
+
+        _lastMagTime = now
+
+        local hrp = Character and Character:FindFirstChild("HumanoidRootPart")
+
+        if not hrp then return end
+
+        local parts = workspace:GetPartBoundsInBox(hrp.CFrame, Vector3.new(S.MagnetDistance, S.MagnetDistance, S.MagnetDistance))
+
+        local nearest, minDist = nil, S.MagnetDistance
+
+        for _, part in ipairs(parts) do
+
+            if part:IsA("BasePart") and part.Name:lower() == "ball" then
+
+                local d = (part.Position - hrp.Position).Magnitude
+
+                if d <= minDist then minDist = d nearest = part end
+
+            end
+
+        end
+
+        if nearest then
+
+            pcall(function()
+
+                firetouchinterest(hrp, nearest, 0)
+
+                task.wait(0.05)
+
+                firetouchinterest(hrp, nearest, 1)
+
+            end)
+
+        end
+
+    end)
+
+end
+
+local function stopMag()
+
+    if MagConn then MagConn:Disconnect() MagConn = nil end
+
+end
+
+
+
+local cachedJumpCons = {}
+
+local function cacheExistingJumpCons(hum)
+
+    local list = {}
+
+    pcall(function()
+
+        for _, c in ipairs(getconnections(hum.Jumping)) do table.insert(list, c) end
+
+    end)
+
+    cachedJumpCons[hum] = list
+
+end
+
+local function disableCachedJumpCons(hum)
+
+    local list = cachedJumpCons[hum]
+
+    if not list then return end
+
+    for _, c in ipairs(list) do pcall(function() c:Disable() end) end
+
+end
+
+local function enableCachedJumpCons(hum)
+
+    local list = cachedJumpCons[hum]
+
+    if not list then return end
+
+    for _, c in ipairs(list) do pcall(function() c:Enable() end) end
+
+    cachedJumpCons[hum] = nil
+
+end
+
+local function setAntiTravel(on)
+
+    if not Humanoid then return end
+
+    if on then cacheExistingJumpCons(Humanoid) disableCachedJumpCons(Humanoid)
+
+    else enableCachedJumpCons(Humanoid) end
+
+end
+
+
+
+local antiFallThread = nil
+
+local antiFallBoxes  = {}
+
+local function startAntiFall()
+
+    if antiFallThread then return end
+
+    antiFallThread = task.spawn(function()
+
+        while S.AntiFallEnabled do
+
+            local myHRP = Character and Character:FindFirstChild("HumanoidRootPart")
+
+            if myHRP then
+
+                local sorted = {}
+
+                for _, plr in ipairs(Players:GetPlayers()) do
+
+                    if plr ~= Player and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+
+                        table.insert(sorted, {player=plr, dist=(myHRP.Position - plr.Character.HumanoidRootPart.Position).Magnitude})
+
+                    end
+
+                end
+
+                table.sort(sorted, function(a, b) return a.dist < b.dist end)
+
+                local closest = {}
+
+                for i = 1, math.min(3, #sorted) do table.insert(closest, sorted[i].player) end
+
+                for plr in pairs(antiFallBoxes) do
+
+                    local keep = false
+
+                    for _, cp in ipairs(closest) do if plr == cp then keep = true break end end
+
+                    if not keep then antiFallBoxes[plr]:Destroy() antiFallBoxes[plr] = nil end
+
+                end
+
+                for _, cp in ipairs(closest) do
+
+                    local head = cp.Character and cp.Character:FindFirstChild("Head")
+
+                    if head then
+
+                        if not antiFallBoxes[cp] then
+
+                            local box = Instance.new("Part")
+
+                            box.Name="AntiFallBox" box.Size=Vector3.new(3,3,3)
+
+                            box.Transparency=1 box.Anchored=true box.CanCollide=true
+
+                            box.Material=Enum.Material.SmoothPlastic box.CFrame=head.CFrame box.Parent=workspace
+
+                            antiFallBoxes[cp] = box
+
+                        else
+
+                            antiFallBoxes[cp].CFrame = head.CFrame
+
+                        end
+
+                    end
+
+                end
+
+            end
+
+            task.wait(0.1)
+
+        end
+
+    end)
+
+end
+
+local function stopAntiFall()
+
+    S.AntiFallEnabled = false
+
+    if antiFallThread then task.cancel(antiFallThread) antiFallThread = nil end
+
+    for _, box in pairs(antiFallBoxes) do box:Destroy() end
+
+    antiFallBoxes = {}
+
+end
+
+
+
+local deletedOOBs = {}
+
+local fakeFloor
+
+local function deleteOOB()
+
+    deletedOOBs = {}
+
+    local courts = workspace:FindFirstChild("Courts")
+
+    if courts then
+
+        for _, court in pairs(courts:GetChildren()) do
+
+            local oob = court:FindFirstChild("OOB")
+
+            if oob then deletedOOBs[court] = oob:Clone() oob:Destroy() end
+
+        end
+
+    end
+
+end
+
+local function restoreOOB()
+
+    for court, oobClone in pairs(deletedOOBs) do
+
+        if court and court.Parent and oobClone then oobClone.Parent = court end
+
+    end
+
+    deletedOOBs = {}
+
+end
+
+local function createFakeFloor()
+
+    if fakeFloor and fakeFloor.Parent then return fakeFloor end
+
+    fakeFloor = Instance.new("Part")
+
+    fakeFloor.Size=Vector3.new(2000,5,1000) fakeFloor.Anchored=true
+
+    fakeFloor.CanCollide=true fakeFloor.Transparency=1
+
+    fakeFloor.Position=Vector3.new(0,49,0) fakeFloor.Name="AntiOOBFloor" fakeFloor.Parent=workspace
+
+    return fakeFloor
+
+end
+
+local function setAntiOOB(on)
+
+    S.AntiOOBEnabled = on
+
+    if on then deleteOOB() createFakeFloor().CanCollide = true
+
+    else restoreOOB() if fakeFloor then fakeFloor.CanCollide = false end end
+
+end
+
+task.spawn(function()
+
+    while true do
+
+        task.wait(0.1)
+
+        if S.AntiOOBEnabled then
+
+            local courts = workspace:FindFirstChild("Courts")
+
+            if courts then
+
+                for _, court in pairs(courts:GetChildren()) do
+
+                    local oob = court:FindFirstChild("OOB")
+
+                    if oob then oob:Destroy() end
+
+                end
+
+            end
+
+            if fakeFloor and fakeFloor.Parent then fakeFloor.CanCollide = true
+
+            else createFakeFloor() end
+
+        end
+
+    end
+
+end)
+
+
+
+-- ============================================================
+
+-- AUTO GUARD SYSTEM
+
+-- ============================================================
+
+local autoGuardRunning = false
+
+local autoGuardThread  = nil
+
+
+
+local function getClosestPlayer()
+
+    local myHRP = Character and Character:FindFirstChild("HumanoidRootPart")
+
+    if not myHRP then return nil end
+
+    local closest, closestDist = nil, math.huge
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+
+        if plr ~= Player and plr.Character then
+
+            local hrp = plr.Character:FindFirstChild("HumanoidRootPart")
+
+            if hrp then
+
+                local d = (myHRP.Position - hrp.Position).Magnitude
+
+                if d < closestDist then 
+
+                    closestDist = d 
+
+                    closest = plr 
+
+                end
+
+            end
+
+        end
+
+    end
+
+    return closest
+
+end
+
+
+
+local function getClosestBallCarrier()
+
+    local myHRP = Character and Character:FindFirstChild("HumanoidRootPart")
+
+    if not myHRP then return nil end
+
+    local closest, closestDist = nil, math.huge
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+
+        if plr ~= Player and plr.Character and plr.Character:FindFirstChild("Basketball") then
+
+            local hrp = plr.Character:FindFirstChild("HumanoidRootPart")
+
+            if hrp then
+
+                local d = (myHRP.Position - hrp.Position).Magnitude
+
+                if d < closestDist then 
+
+                    closestDist = d 
+
+                    closest = plr 
+
+                end
+
+            end
+
+        end
+
+    end
+
+    return closest
+
+end
+
+
+
+local function agWalkTo(pos)
+
+    local hum = Character and Character:FindFirstChild("Humanoid")
+
+    if not hum then return end
+
+    if not pos then 
+
+        hum:Move(Vector3.zero, false) 
+
+        return 
+
+    end
+
+    hum:MoveTo(pos)
+
+end
+
+
+
+local function startAutoGuard()
+
+    if autoGuardRunning then return end
+
+    autoGuardRunning = true
+
+    autoGuardThread = task.spawn(function()
+
+        while S.AutoGuardEnabled do
+
+            task.wait(0.1)
+
+            if Character and Character:FindFirstChild("Basketball") then
+
+                agWalkTo(nil)
+
+            else
+
+                local target = nil
+
+                if S.GuardMode == "Guard Player" then
+
+                    target = getClosestPlayer()
+
+                else
+
+                    target = getClosestBallCarrier()
+
+                end
+
+                
+
+                if target and target.Character then
+
+                    local hrp = target.Character:FindFirstChild("HumanoidRootPart")
+
+                    if hrp then
+
+                        local targetPos = hrp.Position
+
+                        if S.GuardPrediction > 0 then
+
+                            local hum2 = target.Character:FindFirstChild("Humanoid")
+
+                            if hum2 and hum2.MoveDirection.Magnitude > 0 then
+
+                                targetPos = targetPos + (hum2.MoveDirection * S.GuardPrediction)
+
+                            end
+
+                        end
+
+                        agWalkTo(targetPos)
+
+                    end
+
+                else
+
+                    agWalkTo(nil)
+
+                end
+
+            end
+
+        end
+
+        agWalkTo(nil)
+
+        autoGuardRunning = false
+
+    end)
+
+end
+
+
+
+local function stopAutoGuard()
+
+    S.AutoGuardEnabled = false
+
+    agWalkTo(nil)
+
+    if autoGuardThread then 
+
+        task.cancel(autoGuardThread) 
+
+        autoGuardThread = nil 
+
+    end
+
+    autoGuardRunning = false
+
+    if autoGuardButton then
+
+        autoGuardButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+
+        autoGuardButton.Text = "🔴 AUTO GUARD OFF"
+
+    end
+
+end
+
+
+
+-- Create Auto Guard Button (for mobile)
+
+local autoGuardGui = Instance.new("ScreenGui")
+
+autoGuardGui.Name = "AutoGuardButtonGUI"
+
+autoGuardGui.ResetOnSpawn = false
+
+autoGuardGui.Parent = game.CoreGui
+
+
+
+local autoGuardButton = Instance.new("TextButton")
+
+autoGuardButton.Size = UDim2.new(0, 200, 0, 60)
+
+autoGuardButton.Position = UDim2.new(0.5, -100, 0.75, 0)
+
+autoGuardButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+
+autoGuardButton.BackgroundTransparency = 0
+
+autoGuardButton.BorderSizePixel = 2
+
+autoGuardButton.BorderColor3 = Color3.fromRGB(255, 255, 255)
+
+autoGuardButton.Text = "🔴 AUTO GUARD OFF"
+
+autoGuardButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+
+autoGuardButton.TextScaled = true
+
+autoGuardButton.Font = Enum.Font.GothamBold
+
+autoGuardButton.Parent = autoGuardGui
+
+autoGuardButton.Visible = false
+
+
+
+local autoCorner = Instance.new("UICorner")
+
+autoCorner.CornerRadius = UDim.new(0, 15)
+
+autoCorner.Parent = autoGuardButton
+
+
+
+-- Dragging for auto guard button
+
+local agDragging = false
+
+local agDragStart
+
+local agStartPos
+
+local agDragConnection
+
+
+
+autoGuardButton.InputBegan:Connect(function(input)
+
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+
+        agDragging = true
+
+        agDragStart = input.Position
+
+        agStartPos = autoGuardButton.Position
+
+        
+
+        agDragConnection = input.Changed:Connect(function()
+
+            if input.UserInputState == Enum.UserInputState.End then
+
+                agDragging = false
+
+                if agDragConnection then agDragConnection:Disconnect() end
+
+            end
+
+        end)
+
+    end
+
+end)
+
+
+
+UserInputService.InputChanged:Connect(function(input)
+
+    if agDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+
+        local delta = input.Position - agDragStart
+
+        autoGuardButton.Position = UDim2.new(agStartPos.X.Scale, agStartPos.X.Offset + delta.X, agStartPos.Y.Scale, agStartPos.Y.Offset + delta.Y)
+
+    end
+
+end)
+
+
+
+autoGuardButton.MouseButton1Click:Connect(function()
+
+    autoGuardButton.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+
+    S.AutoGuardEnabled = not S.AutoGuardEnabled
+
+    
+
+    if S.AutoGuardEnabled then
+
+        startAutoGuard()
+
+        autoGuardButton.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
+
+        autoGuardButton.Text = "🟢 AUTO GUARD ON"
+
+        Library:Notify("Auto Guard ON | "..S.GuardMode)
+
+    else
+
+        stopAutoGuard()
+
+        autoGuardButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+
+        autoGuardButton.Text = "🔴 AUTO GUARD OFF"
+
+        Library:Notify("Auto Guard disabled")
+
+    end
+
+    
+
+    task.wait(0.15)
+
+    if S.AutoGuardEnabled then
+
+        autoGuardButton.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
+
+    else
+
+        autoGuardButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+
+    end
+
+end)
+
+
+
+autoGuardButton.MouseEnter:Connect(function()
+
+    if S.AutoGuardEnabled then
+
+        autoGuardButton.BackgroundColor3 = Color3.fromRGB(0, 180, 0)
+
+    else
+
+        autoGuardButton.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
+
+    end
+
+end)
+
+
+
+autoGuardButton.MouseLeave:Connect(function()
+
+    if S.AutoGuardEnabled then
+
+        autoGuardButton.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
+
+    else
+
+        autoGuardButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+
+    end
+
+end)
+
+
+
+-- ============================================================
+
+-- PASS SYSTEM (Instant Pass Only)
+
+-- ============================================================
+
+local camera = workspace.CurrentCamera
+
+local predictionStrength = 1.5
+
+local arcOffset = 280
+
+
+
+-- Get ball
+
+local function getBall()
+
+    local char = Player.Character
+
+    if not char then return nil end
+
+    return char:FindFirstChild("Basketball") or char:FindFirstChild("z")
+
+end
+
+
+
+-- Click at screen position
+
+local function clickAtScreenPosition(x, y)
+
+    if UserInputService.TouchEnabled then
+
+        VirtualInputManager:SendTouchEvent(true, x, y, 0)
+
+        task.wait(0.02)
+
+        VirtualInputManager:SendTouchEvent(false, x, y, 0)
+
+    else
+
+        VirtualInputManager:SendMouseButtonEvent(x, y, 2, true, game, 0)
+
+        task.wait(0.02)
+
+        VirtualInputManager:SendMouseButtonEvent(x, y, 2, false, game, 0)
+
+        task.wait(0.02)
+
+        VirtualInputManager:SendMouseButtonEvent(x, y, 0, true, game, 0)
+
+        task.wait(0.02)
+
+        VirtualInputManager:SendMouseButtonEvent(x, y, 0, false, game, 0)
+
+    end
+
+end
+
+
+
+-- Pass to player
+
+local function passToPlayer(target)
+
+    if not target or not target.Character then 
+
+        return false, "No target"
+
+    end
+
+    
+
+    local char = Player.Character
+
+    if not char then
+
+        return false, "No character"
+
+    end
+
+    
+
+    local ball = getBall()
+
+    if not ball then
+
+        return false, "No ball equipped"
+
+    end
+
+    
+
+    local targetRoot = target.Character:FindFirstChild("HumanoidRootPart")
+
+    if not targetRoot then
+
+        return false, "Target has no root part"
+
+    end
+
+    
+
+    local predictedPos = targetRoot.Position
+
+    local humanoid = target.Character:FindFirstChild("Humanoid")
+
+    if humanoid and humanoid.MoveDirection.Magnitude > 0.1 then
+
+        local velocity = humanoid.WalkSpeed * humanoid.MoveDirection
+
+        predictedPos = predictedPos + (velocity * predictionStrength)
+
+    end
+
+    
+
+    local screenPos, onScreen = camera:WorldToViewportPoint(predictedPos)
+
+    
+
+    if not onScreen then
+
+        return false, "Target not on screen"
+
+    end
+
+    
+
+    local clickX = screenPos.X
+
+    local clickY = screenPos.Y - arcOffset
+
+    
+
+    clickY = math.clamp(clickY, 0, camera.ViewportSize.Y)
+
+    clickX = math.clamp(clickX, 0, camera.ViewportSize.X)
+
+    
+
+    pcall(function()
+
+        VirtualInputManager:SendMouseMovementEvent(clickX, clickY, 0, game)
+
+    end)
+
+    
+
+    task.wait(0.01)
+
+    clickAtScreenPosition(clickX, clickY)
+
+    
+
+    return true, "Passed to " .. target.Name
+
+end
+
+
+
+-- Get player by name
+
+local function getPlayerByName(name)
+
+    if name == nil or name == "" then return nil end
+
+    for _, player in ipairs(game.Players:GetPlayers()) do
+
+        if string.lower(player.Name) == string.lower(name) or string.lower(player.DisplayName) == string.lower(name) then
+
+            return player
+
+        end
+
+    end
+
+    return nil
+
+end
+
+
+
+-- Get nearest player
+
+local function getNearestPlayer()
+
+    local character = Player.Character
+
+    local humanoidRootPart = character and character:FindFirstChild("HumanoidRootPart")
+
+    if not humanoidRootPart then return nil end
+
+    
+
+    local nearest = nil
+
+    local shortestDistance = math.huge
+
+    
+
+    for _, player in ipairs(game.Players:GetPlayers()) do
+
+        if player ~= Player and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+
+            if S.PassTargetName ~= "" then
+
+                if string.lower(player.Name) == string.lower(S.PassTargetName) or string.lower(player.DisplayName) == string.lower(S.PassTargetName) then
+
+                    local rootPart = player.Character.HumanoidRootPart
+
+                    local distance = (rootPart.Position - humanoidRootPart.Position).Magnitude
+
+                    if distance <= 150 then
+
+                        return player
+
+                    end
+
+                end
+
+            else
+
+                local rootPart = player.Character.HumanoidRootPart
+
+                local distance = (rootPart.Position - humanoidRootPart.Position).Magnitude
+
+                
+
+                if distance < shortestDistance and distance <= 150 then
+
+                    shortestDistance = distance
+
+                    nearest = player
+
+                end
+
+            end
+
+        end
+
+    end
+
+    return nearest
+
+end
+
+
+
+-- Instant pass function
+
+local function instantPass()
+
+    local target = nil
+
+    
+
+    if S.PassTargetName ~= "" then
+
+        target = getPlayerByName(S.PassTargetName)
+
+    end
+
+    
+
+    if not target then
+
+        target = getNearestPlayer()
+
+    end
+
+    
+
+    if not target then
+
+        return false, "No target found"
+
+    end
+
+    
+
+    if not getBall() then
+
+        return false, "No ball equipped"
+
+    end
+
+    
+
+    return passToPlayer(target)
+
+end
+
+
+
+-- Create Pass Button
+
+local screenGui = Instance.new("ScreenGui")
+
+screenGui.Name = "QuickPassGUI"
+
+screenGui.Parent = game.CoreGui
+
+
+
+local passButton = Instance.new("ImageButton")
+
+passButton.Size = UDim2.new(0, 180, 0, 70)
+
+passButton.Position = UDim2.new(0.5, -90, 0.85, 0)
+
+passButton.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+
+passButton.BackgroundTransparency = 0
+
+passButton.BorderSizePixel = 3
+
+passButton.BorderColor3 = Color3.fromRGB(255, 255, 255)
+
+passButton.Parent = screenGui
+
+
+
+local corner = Instance.new("UICorner")
+
+corner.CornerRadius = UDim.new(0, 15)
+
+corner.Parent = passButton
+
+
+
+local buttonText = Instance.new("TextLabel")
+
+buttonText.Size = UDim2.new(1, 0, 1, 0)
+
+buttonText.BackgroundTransparency = 1
+
+buttonText.Text = "⚡ INSTANT PASS ⚡"
+
+buttonText.TextColor3 = Color3.fromRGB(255, 255, 255)
+
+buttonText.TextScaled = true
+
+buttonText.Font = Enum.Font.GothamBold
+
+buttonText.TextWrapped = true
+
+buttonText.Parent = passButton
+
+
+
+-- Dragging for pass button
+
+local dragging = false
+
+local dragStart
+
+local startPos
+
+local dragConnection
+
+
+
+passButton.InputBegan:Connect(function(input)
+
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+
+        dragging = true
+
+        dragStart = input.Position
+
+        startPos = passButton.Position
+
+        
+
+        dragConnection = input.Changed:Connect(function()
+
+            if input.UserInputState == Enum.UserInputState.End then
+
+                dragging = false
+
+                if dragConnection then dragConnection:Disconnect() end
+
+            end
+
+        end)
+
+    end
+
+end)
+
+
+
+UserInputService.InputChanged:Connect(function(input)
+
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+
+        local delta = input.Position - dragStart
+
+        passButton.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+
+    end
+
+end)
+
+
+
+passButton.MouseButton1Click:Connect(function()
+
+    passButton.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+
+    local success, msg = instantPass()
+
+    if not success then
+
+        game:GetService("StarterGui"):SetCore("SendNotification", {
+
+            Title = "Pass System",
+
+            Text = msg,
+
+            Duration = 2
+
+        })
+
+    end
+
+    task.wait(0.15)
+
+    passButton.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+
+end)
+
+
+
+passButton.MouseEnter:Connect(function()
+
+    passButton.BackgroundColor3 = Color3.fromRGB(255, 90, 90)
+
+end)
+
+
+
+passButton.MouseLeave:Connect(function()
+
+    passButton.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+
+end)
+
+
+
+-- ============================================================
+
+-- CHARACTER ADDED
+
+-- ============================================================
+
+local function onCharacterAdded(newChar)
+
+    Character = newChar
+
+    Humanoid  = newChar:WaitForChild("Humanoid")
+
+
+
+    BuildGoalCache()
+
+
+
+    connectAimbot()
+
+
+
+    if S.MagnetEnabled then
+
+        stopMag()
+
+        runMag()
+
+    end
+
+
+
+    if S.SpeedEnabled then
+
+        task.wait(0.5)
+
+        applySpeed()
+
+    end
+
+
+
+    if S.AntiTravelEnabled then
+
+        task.wait(0.1)
+
+        setAntiTravel(true)
+
+    end
+
+
+
+    if S.AntiFallEnabled then
+
+        antiFallThread = nil
+
+        startAntiFall()
+
+    end
+
+
+
+    if S.AutoGuardEnabled then
+
+        autoGuardRunning = false
+
+        startAutoGuard()
+
+    end
+
+
+
+    if S.AntiOOBEnabled then
+
+        setAntiOOB(true)
+
+    end
+
+end
+
+Player.CharacterAdded:Connect(onCharacterAdded)
+
+
+
+local Window = Library:CreateWindow({
+
+    Title = "Possessed",
+
+    Footer = "made by: 8blaq and kodak",
+
+    ShowCustomCursor = true,
+
+})
+
+local tabs = {
+
+    main   = Window:AddTab("Main"),
+
+    misc   = Window:AddTab("Misc"),
+
+    config = Window:AddTab("Config")
+
+}
+
+
+
+local AimbotSection    = tabs.main:AddLeftGroupbox("Aimbot")
+
+local MiscSection      = tabs.main:AddRightGroupbox("Miscellaneous")
+
+local MagSection       = tabs.main:AddRightGroupbox("Magnet")
+
+local AutoGuardSection = tabs.misc:AddLeftGroupbox("Auto Guard")
+
+local VisualsSection   = tabs.misc:AddRightGroupbox("Visuals")
+
+local MiscExtSection   = tabs.misc:AddLeftGroupbox("Extra")
+
+local SpeedSection     = tabs.misc:AddRightGroupbox("Walk Speed")
+
+local PassSection      = tabs.misc:AddRightGroupbox("Quick Pass")
+
+
+
+AimbotSection:AddToggle("EnableAimbot", {
+
+    Text="Enable Aimbot", Default=S.AimbotEnabled,
+
+    Callback=function(v) S.AimbotEnabled=v Library:Notify("Aimbot "..(v and "enabled" or "disabled")) end
+
+}):AddKeyPicker("AimbotToggleKeybind", {
+
+    Default = "None",
+
+    Mode    = "Toggle",
+
+    Text    = "Aimbot Toggle Keybind",
+
+    NoUI    = false,
+
+    Callback = function(v)
+
+        S.AimbotEnabled = v
+
+        Library:Notify("Aimbot " .. (v and "enabled" or "disabled"))
+
+    end,
+
+})
+
+AimbotSection:AddDropdown("ArcMode", {
+
+    Text="Arc Mode", Values={"High Arc","Low Arc","Mixed Arc"}, Default=S.ArcMode, Multi=false,
+
+    Callback=function(v) S.ArcMode=v Library:Notify("Arc: "..v) end
+
+})
+
+AimbotSection:AddSlider("ShotDelay", {
+
+    Text="Shot Delay", Min=0.1, Max=0.6, Default=S.ShotDelay, Rounding=2, Compact=false,
+
+    Callback=function(v) S.ShotDelay=v end
+
+})
+
+AimbotSection:AddToggle("EnableXOffset", {
+
+    Text="Enable X Offset", Default=S.XOffsetEnabled,
+
+    Callback=function(v) S.XOffsetEnabled=v Library:Notify("X Offset "..(v and "enabled" or "disabled")) end
+
+})
+
+AimbotSection:AddInput("XOffset", {
+
+    Text="X Offset", Default=tostring(S.XOffset), Numeric=true, Finished=false,
+
+    Callback=function(v) local n=tonumber(v) if n then S.XOffset=n end end
+
+})
+
+AimbotSection:AddLabel("Shoot Keybind"):AddKeyPicker("AimbotShootKeybind", {
+
+    Default = "None",
+
+    Mode    = "Always",
+
+    Text    = "Shoot Keybind",
+
+    NoUI    = false,
+
+    Callback = function() end,
+
+})
+
+
+
+MiscSection:AddToggle("EnableDeviceSpoofer", {
+
+    Text="Enable Device Spoofer", Default=S.DeviceSpoofEnabled,
+
+    Callback=function(v) S.DeviceSpoofEnabled=v
+
+        if v then pcall(function() ReplicatedStorage.Remotes.deviceEvent:FireServer(S.SelectedDevice) end) end
+
+    end
+
+})
+
+MiscSection:AddDropdown("SelectDevice", {
+
+    Text="Select Device", Values={"PC","Mobile","Controller"}, Default=S.SelectedDevice, Multi=false,
+
+    Callback=function(v) S.SelectedDevice=v
+
+        if S.DeviceSpoofEnabled then pcall(function() ReplicatedStorage.Remotes.deviceEvent:FireServer(v) end) end
+
+    end
+
+})
+
+
+
+MagSection:AddToggle("EnableMagnet", {
+
+    Text="Enable Magnet", Default=S.MagnetEnabled,
+
+    Callback=function(v) S.MagnetEnabled=v if v then runMag() else stopMag() end end
+
+})
+
+MagSection:AddSlider("MagnetDistance", {
+
+    Text="Magnet Distance", Min=1, Max=150, Default=S.MagnetDistance, Rounding=1, Compact=false,
+
+    Callback=function(v) S.MagnetDistance=v if S.MagnetEnabled then stopMag() runMag() end end
+
+})
+
+
+
+AutoGuardSection:AddToggle("ShowAutoGuardButton", {
+
+    Text="Show Auto Guard Button (Mobile)", Default=S.ShowAutoGuardButton,
+
+    Callback=function(v) 
+
+        S.ShowAutoGuardButton = v
+
+        autoGuardButton.Visible = v
+
+        Library:Notify("Auto Guard button " .. (v and "shown" or "hidden"))
+
+    end
+
+})
+
+AutoGuardSection:AddToggle("EnableAutoGuard", {
+
+    Text="Enable Auto Guard", Default=false,
+
+    Callback=function(v) 
+
+        S.AutoGuardEnabled = v
+
+        if v then 
+
+            startAutoGuard() 
+
+            autoGuardButton.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
+
+            autoGuardButton.Text = "🟢 AUTO GUARD ON"
+
+            Library:Notify("Auto Guard ON | "..S.GuardMode)
+
+        else 
+
+            stopAutoGuard()
+
+            autoGuardButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+
+            autoGuardButton.Text = "🔴 AUTO GUARD OFF"
+
+            Library:Notify("Auto Guard disabled")
+
+        end
+
+    end
+
+})
+
+AutoGuardSection:AddDropdown("GuardMode", {
+
+    Text="Guard Mode", Values={"Guard Player","Guard Ball"}, Default=S.GuardMode, Multi=false,
+
+    Callback=function(v) 
+
+        S.GuardMode = v
+
+        if S.AutoGuardEnabled then
+
+            stopAutoGuard()
+
+            startAutoGuard()
+
+        end
+
+        Library:Notify("Guard Mode: "..v)
+
+    end
+
+})
+
+AutoGuardSection:AddSlider("GuardPrediction", {
+
+    Text="Prediction", Min=0, Max=20, Default=S.GuardPrediction, Rounding=1, Compact=false,
+
+    Callback=function(v) S.GuardPrediction=v end
+
+})
+
+AutoGuardSection:AddLabel("Auto Guard Keybind"):AddKeyPicker("AutoGuardKeybind", {
+
+    Default="None", Mode="Toggle", Text="Auto Guard Keybind", NoUI=false,
+
+    Callback=function(v) 
+
+        S.AutoGuardEnabled = v
+
+        if v then 
+
+            startAutoGuard() 
+
+            autoGuardButton.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
+
+            autoGuardButton.Text = "🟢 AUTO GUARD ON"
+
+            Library:Notify("Auto Guard ON | "..S.GuardMode)
+
+        else 
+
+            stopAutoGuard()
+
+            autoGuardButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+
+            autoGuardButton.Text = "🔴 AUTO GUARD OFF"
+
+            Library:Notify("Auto Guard disabled")
+
+        end
+
+    end,
+
+})
+
+
+
+VisualsSection:AddToggle("EnableAntiFall", {
+
+    Text="Anti Fall", Default=false,
+
+    Callback=function(v) S.AntiFallEnabled=v
+
+        if v then startAntiFall() else stopAntiFall() end
+
+    end
+
+})
+
+
+
+MiscExtSection:AddToggle("EnableAntiTravel", {
+
+    Text="Anti Travel", Default=false,
+
+    Callback=function(v) S.AntiTravelEnabled=v setAntiTravel(v) end
+
+})
+
+MiscExtSection:AddToggle("EnableAntiOOB", {
+
+    Text="Anti OOB", Default=false,
+
+    Callback=function(v) S.AntiOOBEnabled=v setAntiOOB(v) end
+
+})
+
+
+
+SpeedSection:AddToggle("EnableSpeed", {
+
+    Text="Enable Walk Speed", Default=false,
+
+    Callback=function(v) S.SpeedEnabled=v applySpeed() end
+
+})
+
+SpeedSection:AddSlider("SpeedBoost", {
+
+    Text="Speed Amount", Min=0, Max=5, Default=0, Rounding=1, Compact=false,
+
+    Callback=function(v) S.SpeedBoost=v if S.SpeedEnabled then applySpeed() end end
+
+})
+
+
+
+PassSection:AddInput("PassTargetName", {
+
+    Text="Target Player Name", Default=tostring(S.PassTargetName), Numeric=false, Finished=false,
+
+    Callback=function(v) S.PassTargetName = v Library:Notify("Pass target set to: " .. (v ~= "" and v or "Auto")) end
+
+})
+
+PassSection:AddButton("Instant Pass", function()
+
+    local success, msg = instantPass()
+
+    Library:Notify(success and "Passed!" or msg)
+
+end)
+
+
+
+ThemeManager:SetLibrary(Library)
+
+SaveManager:SetLibrary(Library)
+
+SaveManager:IgnoreThemeSettings()
+
+SaveManager:SetIgnoreIndexes({})
+
+ThemeManager:SetFolder("PossessedThemes")
+
+SaveManager:SetFolder("PossessedConfigs")
+
+S   aveManager:BuildConfigSection(tabs.config)
+
+ThemeManager:ApplyToTab(tabs.config)
+
+Library.ToggleKeybind = Enum.KeyCode.RightShift
+
+Library:Notify("Welcome to Possessed, made by 8blaq.")
